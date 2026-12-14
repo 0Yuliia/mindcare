@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, avatar, empty_state %}
+
+{% macro appt_card(a, state) -%}
+{# a = (id, name, city, date, time, status, price, psychologist_id) #}
+<article class="appt appt--{{ state }}">
+    <div class="appt__date">
+        <span class="appt__day">{{ a[3].day }}</span>
+        <span class="appt__month">{{ (a[3]|human_date).split(' ')[1] }}</span>
+    </div>
+    <div class="appt__main">
+        <div class="appt__who">
+            {{ avatar(a[7], a[1], 'avatar--sm') }}
+            <div>
+                <a href="{{ url_for('psychologist_profile', psychologist_id=a[7]) }}" class="appt__name">{{ a[1] }}</a>
+                <span class="muted small">{{ icon('clock', 14) }} {{ a[4].strftime('%H:%M') }} · {{ icon('pin', 14) }} {{ a[2] }} · {{ a[6]|money }} грн</span>
+            </div>
+        </div>
+    </div>
+    <div class="appt__side">
+        {% if state == 'upcoming' %}
+            <span class="badge badge--green">Заплановано</span>
+            <form method="POST" action="{{ url_for('cancel_user_appointment', appointment_id=a[0]) }}"
+                  data-confirm="Скасувати консультацію ({{ a[1] }}, {{ a[3]|human_date }} о {{ a[4].strftime('%H:%M') }})?">
+                <button type="submit" class="btn btn--text btn--danger-text">Скасувати</button>
+            </form>
+        {% elif state == 'past' %}
+            <span class="badge badge--neutral">Завершено</span>
+            <a href="{{ url_for('psychologist_profile', psychologist_id=a[7]) }}#reviews" class="btn btn--text">Залишити відгук</a>
+        {% else %}
+            <span class="badge badge--red">Скасовано</span>
+            <a href="{{ url_for('book_appointment', psychologist_id=a[7]) }}" class="btn btn--text">Записатися знову</a>
+        {% endif %}
+    </div>
+</article>
+{%- endmacro %}
+
+{% block title %}Мої записи — MindCare{% endblock %}
+
+{% block content %}
+<section class="container page-head">
+    <span class="eyebrow">Особистий кабінет</span>
+    <h1>Мої консультації</h1>
+    <p class="lead">Усі ваші записи в одному місці.</p>
+</section>
+
+<div class="container"><div class="narrow">
+    {% if not upcoming and not past and not cancelled %}
+        {{ empty_state('calendar', 'Поки немає консультацій', 'Оберіть психолога та зручний час — запис з’явиться тут.', url_for('psychologists'), 'Знайти психолога') }}
+    {% else %}
+        <section class="section section--tight">
+            <h2 class="list-title">Майбутні <span class="count">{{ upcoming|length }}</span></h2>
+            {% if upcoming %}
+                <div class="appt-list">{% for a in upcoming %}{{ appt_card(a, 'upcoming') }}{% endfor %}</div>
+            {% else %}
+                <div class="inline-empty">
+                    Немає запланованих консультацій.
+                    <a href="{{ url_for('psychologists') }}" class="link-arrow">Записатися {{ icon('arrow-right', 15) }}</a>
+                </div>
+            {% endif %}
+        </section>
+
+        {% if past %}
+            <section class="section section--tight">
+                <h2 class="list-title">Минулі <span class="count">{{ past|length }}</span></h2>
+                <div class="appt-list">{% for a in past %}{{ appt_card(a, 'past') }}{% endfor %}</div>
+            </section>
+        {% endif %}
+
+        {% if cancelled %}
+            <details class="section section--tight collapsible">
+                <summary><h2 class="list-title">Скасовані <span class="count">{{ cancelled|length }}</span></h2></summary>
+                <div class="appt-list">{% for a in cancelled %}{{ appt_card(a, 'cancelled') }}{% endfor %}</div>
+            </details>
+        {% endif %}
+    {% endif %}
+</div></div>
+{% endblock %}

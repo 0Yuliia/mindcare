@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+
+{% block title %}Вхід — MindCare{% endblock %}
+{% block main_class %}page page--auth{% endblock %}
+
+{% block content %}
+<div class="container auth">
+    <div class="auth__card card">
+        <span class="eyebrow">Раді вас бачити</span>
+        <h1>Вхід в акаунт</h1>
+        <p class="muted">Увійдіть, щоб записуватися на консультації та вести щоденник.</p>
+
+        <form method="POST" action="{{ url_for('login') }}" class="form-stack">
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <div class="field">
+                <label for="email">Електронна пошта</label>
+                <input type="email" id="email" name="email" value="{{ email or '' }}" placeholder="you@example.com" autocomplete="email" required autofocus>
+            </div>
+            <div class="field">
+                <label for="password">Пароль</label>
+                <div class="password-field">
+                    <input type="password" id="password" name="password" placeholder="Ваш пароль" autocomplete="current-password" required>
+                    <button type="button" class="password-toggle" aria-label="Показати пароль" onclick="var i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';this.classList.toggle('is-on')">{{ icon('eye', 18) }}</button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn--primary btn--lg btn--block">Увійти</button>
+        </form>
+
+        <p class="auth__switch">Ще не маєте акаунта? <a href="{{ url_for('register', next=next) }}">Зареєструватися</a></p>
+    </div>
+
+    <aside class="auth__aside">
+        <span class="auth__emoji">🌿</span>
+        <h2>Невеликі кроки щодня</h2>
+        <p>Записуйте свій настрій, повертайтеся до корисних статей і плануйте зустрічі зі спеціалістом — усе в одному місці.</p>
+    </aside>
+</div>
+{% endblock %}

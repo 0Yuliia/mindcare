@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, article_card %}
+
+{% block title %}{{ article[1] }} — MindCare{% endblock %}
+
+{% block content %}
+<div class="container narrow">
+    <a href="{{ url_for('articles') }}" class="back-link">{{ icon('arrow-left', 16) }} До статей</a>
+
+    <article class="article">
+        <header class="article__head">
+            <span class="chip">{{ article[3] }}</span>
+            <h1>{{ article[1] }}</h1>
+            <div class="article__meta">
+                <span>{{ icon('clock', 15) }} {{ article[2]|read_time }} хв читання</span>
+                <span>{{ icon('eye', 15) }} {{ article[4]|plural('перегляд', 'перегляди', 'переглядів') }}</span>
+            </div>
+        </header>
+
+        <div class="article__body">
+            {{ article[2]|paragraphs }}
+        </div>
+
+        <footer class="article__foot">
+            {% if is_logged_in %}
+                <form method="POST" action="{{ url_for('save_article', article_id=article[0]) }}">
+                    <button type="submit" class="btn btn--ghost btn--save {{ 'is-active' if is_saved }}" aria-pressed="{{ 'true' if is_saved else 'false' }}">
+                        {{ icon('bookmark', 18) }}
+                        {% if is_saved %}Збережено{% else %}Зберегти статтю{% endif %}
+                    </button>
+                </form>
+            {% else %}
+                <p class="muted"><a href="{{ url_for('login', next=request.path) }}">Увійдіть</a>, щоб зберігати статті.</p>
+            {% endif %}
+            <a href="{{ url_for('psychologists') }}" class="article__help">
+                {{ icon('chat', 18) }} Хочете обговорити це зі спеціалістом? <strong>Знайти психолога</strong>
+            </a>
+        </footer>
+    </article>
+</div>
+
+{% if related %}
+<section class="container section">
+    <div class="section-head">
+        <h2>Ще про «{{ article[3] }}»</h2>
+    </div>
+    <div class="grid grid--3">
+        {% for a in related %}{{ article_card(a) }}{% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}

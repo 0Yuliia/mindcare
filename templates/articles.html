@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, article_card, empty_state %}
+
+{% block title %}Статті — MindCare{% endblock %}
+
+{% block content %}
+<section class="container page-head">
+    <span class="eyebrow">Знання та підтримка</span>
+    <h1>Простір корисних матеріалів</h1>
+    <p class="lead">Читайте про емоції, стосунки, стрес і турботу про власний психологічний стан.</p>
+</section>
+
+<section class="container">
+    <nav class="tabs" aria-label="Категорії статей">
+        <a href="{{ url_for('articles') }}" class="tab {{ 'is-active' if selected_category is none }}">Усі</a>
+        {% for c in categories %}
+            <a href="{{ url_for('articles', category_id=c[0]) }}" class="tab {{ 'is-active' if selected_category == c[0] }}">{{ c[1] }}</a>
+        {% endfor %}
+    </nav>
+</section>
+
+<section class="container section section--tight">
+    {% if articles %}
+        <div class="grid grid--3">
+            {% for a in articles %}
+                {{ article_card(a, saved=(a[0] in saved_ids)) }}
+            {% endfor %}
+        </div>
+    {% else %}
+        {{ empty_state('book', 'Поки що тут немає статей', 'Спробуйте обрати іншу категорію.', url_for('articles'), 'Показати всі статті') }}
+    {% endif %}
+</section>
+{% endblock %}

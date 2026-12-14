@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Сторінку не знайдено — MindCare{% endblock %}
+
+{% block content %}
+<section class="container not-found">
+    <span class="not-found__code">404</span>
+    <h1>{{ message or 'Сторінку не знайдено' }}</h1>
+    <p class="lead">Можливо, посилання застаріло або в адресі є помилка.</p>
+    <div class="hero__actions">
+        <a href="{{ url_for('home') }}" class="btn btn--primary">На головну</a>
+        <a href="{{ url_for('psychologists') }}" class="btn btn--ghost">До психологів</a>
+    </div>
+</section>
+{% endblock %}

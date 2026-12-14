@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import psychologist_card, empty_state %}
+
+{% block title %}Обрані психологи — MindCare{% endblock %}
+
+{% block content %}
+<section class="container page-head">
+    <span class="eyebrow">Ваш список</span>
+    <h1>Обрані психологи</h1>
+    <p class="lead">Спеціалісти, яких ви зберегли, щоб повернутися пізніше.</p>
+</section>
+
+<section class="container section section--tight">
+    {% if psychologists %}
+        <div class="grid grid--3">
+            {% for p in psychologists %}
+                {{ psychologist_card(p, removable=True) }}
+            {% endfor %}
+        </div>
+    {% else %}
+        {{ empty_state('heart', 'Поки що тут порожньо', 'Натисніть «Додати в обране» в профілі психолога, щоб швидко знаходити його тут.', url_for('psychologists'), 'Знайти психолога') }}
+    {% endif %}
+</section>
+{% endblock %}

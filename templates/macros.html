@@ -1,0 +1,137 @@
+{# ---------- Icons (inline SVG, stroke-based) ---------- #}
+{% macro icon(name, size=18) -%}
+<svg class="icon icon-{{ name }}" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if name == 'heart' -%}<path d="M19.5 12.6 12 20l-7.5-7.4A4.9 4.9 0 0 1 12 6.1a4.9 4.9 0 0 1 7.5 6.5Z"/>
+{%- elif name == 'bookmark' -%}<path d="M18 21 12 17 6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/>
+{%- elif name == 'star' -%}<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>
+{%- elif name == 'calendar' -%}<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/>
+{%- elif name == 'clock' -%}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+{%- elif name == 'pin' -%}<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+{%- elif name == 'briefcase' -%}<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M3 13h18"/>
+{%- elif name == 'arrow-right' -%}<path d="M5 12h14M13 6l6 6-6 6"/>
+{%- elif name == 'arrow-left' -%}<path d="M19 12H5M11 18l-6-6 6-6"/>
+{%- elif name == 'user' -%}<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+{%- elif name == 'logout' -%}<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+{%- elif name == 'book' -%}<path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H20"/>
+{%- elif name == 'smile' -%}<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>
+{%- elif name == 'menu' -%}<path d="M4 6h16M4 12h16M4 18h16"/>
+{%- elif name == 'x' -%}<path d="M18 6 6 18M6 6l12 12"/>
+{%- elif name == 'check' -%}<path d="m5 12 5 5L20 7"/>
+{%- elif name == 'info' -%}<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>
+{%- elif name == 'alert' -%}<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>
+{%- elif name == 'search' -%}<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+{%- elif name == 'eye' -%}<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
+{%- elif name == 'trash' -%}<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+{%- elif name == 'shield' -%}<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>
+{%- elif name == 'chat' -%}<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z"/>
+{%- elif name == 'leaf' -%}<path d="M11 20A7 7 0 0 1 4 13c0-6 6-10 16-10 0 10-4 16-9 17Z"/><path d="M4 21c3-6 7-9 11-11"/>
+{%- elif name == 'phone' -%}<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/>
+{%- elif name == 'sliders' -%}<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}
+
+
+{# ---------- Avatar: photo if present, otherwise initials ---------- #}
+{% macro avatar(psychologist_id, name, cls='') -%}
+{% set src = photo_url(psychologist_id) %}
+<div class="avatar {{ cls }}">
+    {% if src %}
+        <img src="{{ src }}" alt="Фото: {{ name }}" loading="lazy">
+    {% else %}
+        <span>{{ name.split()|map('first')|join('')|upper }}</span>
+    {% endif %}
+</div>
+{%- endmacro %}
+
+
+{# ---------- Rating ---------- #}
+{% macro rating(avg, count, compact=False) -%}
+{% if avg is not none %}
+    <span class="rating">
+        {{ icon('star', 15) }}
+        <strong>{{ avg }}</strong>
+        <span class="muted">· {{ count|plural('відгук', 'відгуки', 'відгуків') }}</span>
+    </span>
+{% else %}
+    <span class="rating rating--empty">{{ icon('star', 15) }} {% if compact %}Новий{% else %}Ще немає відгуків{% endif %}</span>
+{% endif %}
+{%- endmacro %}
+
+
+{# ---------- Psychologist card ---------- #}
+{# p = (id, name, description, experience, price, city, avg_rating, review_count) #}
+{% macro psychologist_card(p, removable=False) -%}
+<article class="p-card">
+    <a href="{{ url_for('psychologist_profile', psychologist_id=p[0]) }}" class="p-card__media">
+        {{ avatar(p[0], p[1], 'avatar--cover') }}
+        <span class="p-card__price">{{ p[4]|money }} грн</span>
+    </a>
+    <div class="p-card__body">
+        <div class="p-card__top">
+            {{ rating(p[6], p[7], compact=True) }}
+            <span class="chip chip--ghost">{{ icon('pin', 13) }} {{ p[5] }}</span>
+        </div>
+        <h3 class="p-card__name">
+            <a href="{{ url_for('psychologist_profile', psychologist_id=p[0]) }}">{{ p[1] }}</a>
+        </h3>
+        <p class="p-card__desc">{{ p[2]|excerpt(110) }}</p>
+        <div class="p-card__meta">
+            <span>{{ icon('briefcase', 15) }} {{ p[3]|plural('рік', 'роки', 'років') }} досвіду</span>
+        </div>
+        <div class="p-card__actions">
+            <a href="{{ url_for('psychologist_profile', psychologist_id=p[0]) }}" class="btn btn--primary btn--block">
+                Переглянути профіль
+            </a>
+            {% if removable %}
+                <form method="POST" action="{{ url_for('favorite_psychologist', psychologist_id=p[0]) }}">
+                    <input type="hidden" name="next" value="{{ url_for('favorites') }}">
+                    <button type="submit" class="btn btn--icon btn--fav is-active" title="Видалити з обраного" aria-label="Видалити {{ p[1] }} з обраного">
+                        {{ icon('heart', 18) }}
+                    </button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</article>
+{%- endmacro %}
+
+
+{# ---------- Article card ---------- #}
+{# a = (id, title, content, category, views) #}
+{% macro article_card(a, saved=False, removable=False) -%}
+<article class="a-card">
+    <div class="a-card__top">
+        <span class="chip">{{ a[3] }}</span>
+        <span class="muted small">{{ a[2]|read_time }} хв читання</span>
+    </div>
+    <h3 class="a-card__title">
+        <a href="{{ url_for('article_detail', article_id=a[0]) }}" class="stretched">{{ a[1] }}</a>
+    </h3>
+    <p class="a-card__excerpt">{{ a[2]|excerpt(150) }}</p>
+    <div class="a-card__bottom">
+        <span class="muted small">{{ icon('eye', 14) }} {{ a[4]|plural('перегляд', 'перегляди', 'переглядів') }}</span>
+        {% if removable %}
+            <form method="POST" action="{{ url_for('save_article', article_id=a[0]) }}" class="a-card__action">
+                <input type="hidden" name="next" value="{{ url_for('saved_articles') }}">
+                <button type="submit" class="btn btn--text btn--danger-text">{{ icon('trash', 15) }} Прибрати</button>
+            </form>
+        {% elif saved %}
+            <span class="saved-mark" title="Збережено">{{ icon('bookmark', 15) }} Збережено</span>
+        {% else %}
+            <span class="link-arrow">Читати {{ icon('arrow-right', 15) }}</span>
+        {% endif %}
+    </div>
+</article>
+{%- endmacro %}
+
+
+{# ---------- Empty state ---------- #}
+{% macro empty_state(icon_name, title, text, cta_url=None, cta_label=None) -%}
+<div class="empty">
+    <div class="empty__icon">{{ icon(icon_name, 28) }}</div>
+    <h3>{{ title }}</h3>
+    <p>{{ text }}</p>
+    {% if cta_url %}<a href="{{ cta_url }}" class="btn btn--primary">{{ cta_label }}</a>{% endif %}
+</div>
+{%- endmacro %}

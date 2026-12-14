@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, empty_state %}
+
+{% block title %}Щоденник емоцій — MindCare{% endblock %}
+
+{% block content %}
+<section class="container page-head">
+    <span class="eyebrow">Кілька хвилин для себе</span>
+    <h1>Щоденник емоцій</h1>
+    <p class="lead">Позначте, як ви почуваєтеся, — з часом стане легше помічати, що на вас впливає.</p>
+</section>
+
+<div class="container mood-layout">
+    <form method="POST" class="card mood-form" id="mood-form">
+        <fieldset class="step">
+            <legend><span class="step__num">1</span> Як ви почуваєтеся зараз?</legend>
+            <div class="mood-scale">
+                {% for level, m in MOODS.items() %}
+                    <label class="mood-option mood-option--{{ level }}">
+                        <input type="radio" name="mood_level" value="{{ level }}" required>
+                        <span class="mood-option__emoji">{{ m.emoji }}</span>
+                        <span class="mood-option__label">{{ m.label }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <fieldset class="step">
+            <legend><span class="step__num">2</span> Які емоції відчуваєте? <span class="muted small">(можна кілька)</span></legend>
+            <div class="emotion-chips">
+                {% for name, emoji in emotions %}
+                    <label class="emotion-chip">
+                        <input type="checkbox" name="emotions" value="{{ name }}">
+                        <span>{{ emoji }} {{ name }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <fieldset class="step">
+            <legend><span class="step__num">3</span> Хочете розповісти більше? <span class="muted small">(необов’язково)</span></legend>
+            <textarea name="note" rows="4" maxlength="2000" placeholder="Що сьогодні вплинуло на ваш настрій?"></textarea>
+        </fieldset>
+
+        <button type="submit" class="btn btn--primary btn--lg btn--block">Зберегти запис</button>
+    </form>
+
+    <aside class="mood-stats">
+        <div class="card">
+            <h2 class="card-title">Ваш тиждень</h2>
+            <div class="stat-row">
+                <div class="stat">
+                    <span class="stat__value">{{ summary[0] }}</span>
+                    <span class="stat__label">{{ summary[0]|plural_word('запис', 'записи', 'записів') }} за 7 днів</span>
+                </div>
+                <div class="stat">
+                    {% if summary[1] is not none %}
+                        <span class="stat__value">{{ MOODS[summary[1]|round|int].emoji }} {{ summary[1] }}</span>
+                    {% else %}
+                        <span class="stat__value">—</span>
+                    {% endif %}
+                    <span class="stat__label">середній настрій</span>
+                </div>
+            </div>
+
+            <div class="week-chart" role="img" aria-label="Середній настрій за останні 7 днів">
+                {% for d in week %}
+                    <div class="week-chart__col {{ 'is-today' if loop.last }}">
+                        <div class="week-chart__track">
+                            {% if d.value is not none %}
+                                <div class="week-chart__bar" data-level="{{ d.value|round|int }}" style="height: {{ (d.value / 5 * 100)|round|int }}%">
+                                    <span class="week-chart__val">{{ d.value }}</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                        <span class="week-chart__day">{{ d.label }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title">Найчастіші емоції</h2>
+            {% if common_emotions %}
+                {% set top = common_emotions[0][1] %}
+                <ul class="emotion-bars">
+                    {% for emotion, total in common_emotions[:5] %}
+                        <li>
+                            <span class="emotion-bars__name">{{ emotion_icons.get(emotion, '•') }} {{ emotion }}</span>
+                            <span class="emotion-bars__track"><span style="width: {{ (total / top * 100)|round|int }}%"></span></span>
+                            <span class="emotion-bars__count">{{ total }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="muted">Зробіть кілька записів — і тут з’явиться статистика.</p>
+            {% endif %}
+        </div>
+    </aside>
+</div>
+
+<section class="container section" id="history">
+    <div class="section-head">
+        <h2>Історія записів</h2>
+        {% if entries %}<span class="muted">{{ entries|length|plural('запис', 'записи', 'записів') }}</span>{% endif %}
+    </div>
+
+    {% if entries %}
+        <ol class="timeline">
+            {% for entry in entries %}
+                {% set m = MOODS[entry[1]] %}
+                <li class="entry entry--{{ entry[1] }}">
+                    <span class="entry__emoji" title="{{ m.label }}">{{ m.emoji }}</span>
+                    <div class="entry__body">
+                        <div class="entry__head">
+                            <strong>{{ m.label }}</strong>
+                            <time class="muted small">{{ entry[4]|human_date }}, {{ entry[4].strftime('%H:%M') }}</time>
+                        </div>
+                        <div class="chips chips--sm">
+                            {% for emotion in entry[2].split(', ') %}
+                                <span class="chip chip--soft">{{ emotion_icons.get(emotion, '') }} {{ emotion }}</span>
+                            {% endfor %}
+                        </div>
+                        {% if entry[3] %}<p class="entry__note">{{ entry[3] }}</p>{% endif %}
+                    </div>
+                    <form method="POST" action="{{ url_for('delete_mood_entry_route', entry_id=entry[0]) }}"
+                          data-confirm="Видалити цей запис зі щоденника?" class="entry__delete">
+                        <button type="submit" class="btn btn--icon btn--icon-sm" title="Видалити запис" aria-label="Видалити запис">{{ icon('trash', 16) }}</button>
+                    </form>
+                </li>
+            {% endfor %}
+        </ol>
+    {% else %}
+        {{ empty_state('smile', 'Тут поки немає записів', 'Зробіть перший запис вище — це займе менше хвилини.') }}
+    {% endif %}
+</section>
+{% endblock %}

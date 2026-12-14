@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import article_card, empty_state %}
+
+{% block title %}Збережені статті — MindCare{% endblock %}
+
+{% block content %}
+<section class="container page-head">
+    <span class="eyebrow">Ваша бібліотека</span>
+    <h1>Збережені статті</h1>
+    <p class="lead">Матеріали, до яких можна повернутися в будь-який зручний момент.</p>
+</section>
+
+<section class="container section section--tight">
+    {% if articles %}
+        <div class="grid grid--3">
+            {% for a in articles %}
+                {{ article_card(a, removable=True) }}
+            {% endfor %}
+        </div>
+    {% else %}
+        {{ empty_state('bookmark', 'Тут поки порожньо', 'Натисніть «Зберегти статтю» внизу будь-якого матеріалу — і він з’явиться тут.', url_for('articles'), 'Переглянути статті') }}
+    {% endif %}
+</section>
+{% endblock %}

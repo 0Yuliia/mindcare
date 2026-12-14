@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, avatar, rating, empty_state %}
+
+{% block title %}{{ psychologist[1] }} — MindCare{% endblock %}
+
+{% block content %}
+<div class="container">
+    <a href="{{ url_for('psychologists') }}" class="back-link">{{ icon('arrow-left', 16) }} До каталогу</a>
+</div>
+
+<div class="container profile-layout">
+    <div class="profile-main">
+        <section class="profile-hero">
+            {{ avatar(psychologist[0], psychologist[1], 'avatar--profile') }}
+            <div class="profile-hero__info">
+                <span class="eyebrow">Психолог</span>
+                <h1>{{ psychologist[1] }}</h1>
+                <div class="profile-hero__meta">
+                    {{ rating(average_rating, reviews|length) }}
+                    <span>{{ icon('pin', 16) }} {{ psychologist[5] }}</span>
+                    <span>{{ icon('briefcase', 16) }} {{ psychologist[3]|plural('рік', 'роки', 'років') }} досвіду</span>
+                </div>
+                {% if specializations %}
+                    <div class="chips">
+                        {% for s in specializations %}<span class="chip">{{ s[0] }}</span>{% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="card prose-card">
+            <h2>Про спеціаліста</h2>
+            <p>{{ psychologist[2] or 'Інформація незабаром з’явиться.' }}</p>
+        </section>
+
+        <section class="card" id="reviews">
+            <div class="section-head section-head--card">
+                <h2>Відгуки клієнтів</h2>
+                {% if reviews %}
+                    <div class="rating-summary">
+                        <span class="rating-summary__value">{{ average_rating }}</span>
+                        <div>
+                            <div class="stars" style="--rating: {{ average_rating }}" aria-label="Рейтинг {{ average_rating }} з 5"></div>
+                            <span class="muted small">{{ reviews|length|plural('відгук', 'відгуки', 'відгуків') }}</span>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if reviews %}
+                <ul class="reviews">
+                    {% for review in reviews %}
+                        <li class="review">
+                            <div class="review__avatar">{{ review[0][0]|upper }}</div>
+                            <div class="review__body">
+                                <div class="review__head">
+                                    <strong>{{ review[0] }}</strong>
+                                    <div class="stars stars--sm" style="--rating: {{ review[1] }}" aria-label="{{ review[1] }} з 5"></div>
+                                </div>
+                                {% if review[2] %}<p>{{ review[2] }}</p>{% else %}<p class="muted">Без коментаря</p>{% endif %}
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="muted">Відгуків поки немає. Будьте першим, хто поділиться враженнями.</p>
+            {% endif %}
+
+            <div class="review-form">
+                {% if not is_logged_in %}
+                    <p class="muted"><a href="{{ url_for('login', next=request.path) }}">Увійдіть</a>, щоб залишити відгук.</p>
+                {% elif already_reviewed %}
+                    <p class="note">{{ icon('check', 16) }} Ви вже залишили відгук про цього спеціаліста. Дякуємо!</p>
+                {% else %}
+                    <h3>Залишити відгук</h3>
+                    <form method="POST" action="{{ url_for('add_psychologist_review', psychologist_id=psychologist[0]) }}">
+                        <fieldset class="star-input">
+                            <legend>Ваша оцінка</legend>
+                            {% for v in [5, 4, 3, 2, 1] %}
+                                <input type="radio" name="rating" id="r{{ v }}" value="{{ v }}" required>
+                                <label for="r{{ v }}" title="{{ v }} з 5">{{ icon('star', 28) }}</label>
+                            {% endfor %}
+                        </fieldset>
+                        <div class="field">
+                            <label for="comment">Коментар <span class="muted">(необов’язково)</span></label>
+                            <textarea name="comment" id="comment" rows="3" maxlength="1000" placeholder="Що вам сподобалося? Що допомогло?"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn--primary">Надіслати відгук</button>
+                    </form>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+
+    <aside class="profile-aside">
+        <div class="card booking-card sticky">
+            <div class="booking-card__price">
+                <strong>{{ psychologist[4]|money }} грн</strong>
+                <span class="muted">за консультацію</span>
+            </div>
+            <ul class="check-list">
+                <li>{{ icon('check', 16) }} Вільні слоти щодня 9:00–19:00</li>
+                <li>{{ icon('check', 16) }} Скасування в один клік</li>
+                <li>{{ icon('check', 16) }} Конфіденційно</li>
+            </ul>
+            {% if is_logged_in %}
+                <a href="{{ url_for('book_appointment', psychologist_id=psychologist[0]) }}" class="btn btn--primary btn--lg btn--block">
+                    {{ icon('calendar', 18) }} Записатися
+                </a>
+                <form method="POST" action="{{ url_for('favorite_psychologist', psychologist_id=psychologist[0]) }}">
+                    <button type="submit" class="btn btn--ghost btn--block btn--fav {{ 'is-active' if in_favorites }}" aria-pressed="{{ 'true' if in_favorites else 'false' }}">
+                        {{ icon('heart', 18) }}
+                        {% if in_favorites %}В обраному{% else %}Додати в обране{% endif %}
+                    </button>
+                </form>
+            {% else %}
+                <a href="{{ url_for('login', next=url_for('book_appointment', psychologist_id=psychologist[0])) }}" class="btn btn--primary btn--lg btn--block">
+                    {{ icon('calendar', 18) }} Увійти та записатися
+                </a>
+                <p class="muted small center">Немає акаунта? <a href="{{ url_for('register', next=url_for('book_appointment', psychologist_id=psychologist[0])) }}">Зареєструйтеся</a></p>
+            {% endif %}
+        </div>
+    </aside>
+</div>
+{% endblock %}

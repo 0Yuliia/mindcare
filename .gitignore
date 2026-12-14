@@ -1,0 +1,14 @@
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+_backup_before_redesign/
+.claude/
+
+# Документи курсової (лише локально)
+docs/coursework/*.docx
+docs/coursework/*.pdf
+docs/coursework/*.pptx
+docs/coursework/*.md
+docs/coursework/diagrams.html
+docs/правила_тексту.md

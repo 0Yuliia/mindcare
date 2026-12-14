@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, avatar %}
+
+{% block title %}Запис на консультацію · {{ psychologist[1] }} — MindCare{% endblock %}
+
+{% block content %}
+<div class="container">
+    <a href="{{ url_for('psychologist_profile', psychologist_id=psychologist[0]) }}" class="back-link">{{ icon('arrow-left', 16) }} До профілю</a>
+</div>
+
+<section class="container page-head page-head--sm">
+    <span class="eyebrow">Бронювання</span>
+    <h1>Запис на консультацію</h1>
+</section>
+
+<div class="container booking-layout">
+    <form method="POST" class="card booking-form" id="booking-form">
+        <div class="step">
+            <h2><span class="step__num">1</span> Оберіть дату</h2>
+            <input type="date" id="date" name="date" min="{{ today }}" max="{{ max_date }}" value="{{ today }}" required>
+        </div>
+
+        <div class="step">
+            <h2><span class="step__num">2</span> Оберіть час</h2>
+            <div class="slots" id="slots" role="radiogroup" aria-label="Час консультації">
+                {% for slot in time_slots %}
+                    <label class="slot">
+                        <input type="radio" name="time" value="{{ slot }}" required>
+                        <span>{{ slot }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+            <p class="muted small" id="slots-hint">Сірі слоти вже зайняті або минули.</p>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--lg btn--block" id="submit-btn" disabled>
+            Оберіть час
+        </button>
+    </form>
+
+    <aside class="card booking-summary sticky">
+        <span class="eyebrow">Ваш спеціаліст</span>
+        <div class="booking-summary__who">
+            {{ avatar(psychologist[0], psychologist[1], 'avatar--md') }}
+            <div>
+                <strong>{{ psychologist[1] }}</strong>
+                <span class="muted">{{ icon('pin', 14) }} {{ psychologist[5] }}</span>
+            </div>
+        </div>
+        <dl class="summary-list">
+            <div><dt>Дата</dt><dd id="sum-date">—</dd></div>
+            <div><dt>Час</dt><dd id="sum-time">—</dd></div>
+            <div class="summary-list__total"><dt>Вартість</dt><dd>{{ psychologist[4]|money }} грн</dd></div>
+        </dl>
+        <p class="muted small">Запис з’явиться в розділі «Мої записи». Скасувати його можна будь-коли до початку.</p>
+    </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var dateInput = document.getElementById('date');
+    var slots = document.querySelectorAll('#slots input');
+    var submitBtn = document.getElementById('submit-btn');
+    var sumDate = document.getElementById('sum-date');
+    var sumTime = document.getElementById('sum-time');
+    var months = ['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+    var days = ['неділя','понеділок','вівторок','середа','четвер','пʼятниця','субота'];
+
+    function updateSummary() {
+        var checked = document.querySelector('#slots input:checked');
+        if (dateInput.value) {
+            var d = new Date(dateInput.value + 'T00:00');
+            sumDate.textContent = d.getDate() + ' ' + months[d.getMonth()] + ', ' + days[d.getDay()];
+        } else {
+            sumDate.textContent = '—';
+        }
+        sumTime.textContent = checked ? checked.value : '—';
+        submitBtn.disabled = !(checked && dateInput.value);
+        submitBtn.textContent = checked ? 'Підтвердити запис' : 'Оберіть час';
+    }
+
+    function loadTaken() {
+        if (!dateInput.value) return;
+        fetch('{{ url_for("taken_slots", psychologist_id=psychologist[0]) }}?date=' + dateInput.value)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                var taken = data.taken || [];
+                var free = 0;
+                slots.forEach(function (input) {
+                    var isTaken = taken.indexOf(input.value) !== -1;
+                    input.disabled = isTaken;
+                    if (isTaken && input.checked) input.checked = false;
+                    if (!isTaken) free++;
+                });
+                document.getElementById('slots-hint').textContent = free
+                    ? 'Сірі слоти вже зайняті або минули.'
+                    : 'На цю дату вільних слотів немає — оберіть інший день.';
+                updateSummary();
+            });
+    }
+
+    dateInput.addEventListener('change', loadTaken);
+    slots.forEach(function (s) { s.addEventListener('change', updateSummary); });
+    loadTaken();
+    updateSummary();
+})();
+</script>
+{% endblock %}

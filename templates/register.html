@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+
+{% block title %}Реєстрація — MindCare{% endblock %}
+{% block main_class %}page page--auth{% endblock %}
+
+{% block content %}
+<div class="container auth">
+    <div class="auth__card card">
+        <span class="eyebrow">Ласкаво просимо</span>
+        <h1>Створення акаунта</h1>
+        <p class="muted">Це займе менше хвилини.</p>
+
+        <form method="POST" action="{{ url_for('register') }}" class="form-stack">
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <div class="field">
+                <label for="name">Ваше ім’я</label>
+                <input type="text" id="name" name="name" value="{{ name or '' }}" placeholder="Як до вас звертатися?" autocomplete="given-name" maxlength="100" required autofocus>
+            </div>
+            <div class="field">
+                <label for="email">Електронна пошта</label>
+                <input type="email" id="email" name="email" value="{{ email or '' }}" placeholder="you@example.com" autocomplete="email" required>
+            </div>
+            <div class="field">
+                <label for="password">Пароль</label>
+                <div class="password-field">
+                    <input type="password" id="password" name="password" placeholder="Мінімум 8 символів" minlength="8" autocomplete="new-password" required>
+                    <button type="button" class="password-toggle" aria-label="Показати пароль" onclick="var i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';this.classList.toggle('is-on')">{{ icon('eye', 18) }}</button>
+                </div>
+                <div class="pw-meter" aria-hidden="true"><span id="pw-bar"></span></div>
+                <span class="hint" id="pw-hint">Мінімум 8 символів</span>
+            </div>
+            <button type="submit" class="btn btn--primary btn--lg btn--block">Зареєструватися</button>
+        </form>
+
+        <p class="auth__switch">Уже маєте акаунт? <a href="{{ url_for('login', next=next) }}">Увійти</a></p>
+    </div>
+
+    <aside class="auth__aside">
+        <span class="auth__emoji">🤍</span>
+        <h2>Що дає акаунт</h2>
+        <ul class="check-list">
+            <li>{{ icon('check', 16) }} Онлайн-запис до психолога</li>
+            <li>{{ icon('check', 16) }} Щоденник емоцій зі статистикою</li>
+            <li>{{ icon('check', 16) }} Обрані спеціалісти та статті</li>
+        </ul>
+    </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var pw = document.getElementById('password');
+    var bar = document.getElementById('pw-bar');
+    var hint = document.getElementById('pw-hint');
+    pw.addEventListener('input', function () {
+        var v = pw.value, score = 0;
+        if (v.length >= 8) score++;
+        if (v.length >= 12) score++;
+        if (/[A-ZА-ЯІЇЄҐ]/.test(v) && /[a-zа-яіїєґ]/.test(v)) score++;
+        if (/\d/.test(v) && /[^\w\s]/.test(v)) score++;
+        var labels = ['Занадто короткий', 'Прийнятний', 'Добрий', 'Надійний', 'Дуже надійний'];
+        bar.style.width = (v ? Math.max(10, score * 25) : 0) + '%';
+        bar.dataset.score = score;
+        hint.textContent = v ? labels[score] : 'Мінімум 8 символів';
+    });
+})();
+</script>
+{% endblock %}

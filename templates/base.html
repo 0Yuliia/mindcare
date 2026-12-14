@@ -1,0 +1,138 @@
+{% from "macros.html" import icon %}
+{%- set ep = request.endpoint or '' -%}
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f6f3ec">
+    <title>{% block title %}MindCare — психологічна підтримка{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap&subset=cyrillic" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+<a href="#main" class="skip-link">Перейти до вмісту</a>
+
+<header class="site-header">
+    <div class="container header-bar">
+        <a href="{{ url_for('home') }}" class="brand" aria-label="MindCare — на головну">
+            <span class="brand__mark">{{ icon('leaf', 20) }}</span>
+            <span class="brand__name">MindCare</span>
+        </a>
+
+        <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-hidden="true">
+        <label for="nav-toggle" class="nav-burger" aria-label="Меню">
+            <span class="nav-burger__open">{{ icon('menu', 22) }}</span>
+            <span class="nav-burger__close">{{ icon('x', 22) }}</span>
+        </label>
+
+        <div class="nav-panel">
+            <nav class="main-nav" aria-label="Основна навігація">
+                <a href="{{ url_for('psychologists') }}" class="{{ 'is-active' if ep.startswith('psychologist') or ep == 'book_appointment' }}">Психологи</a>
+                <a href="{{ url_for('articles') }}" class="{{ 'is-active' if ep in ('articles', 'article_detail') }}">Статті</a>
+                <a href="{{ url_for('mood_diary') }}" class="{{ 'is-active' if ep == 'mood_diary' }}">Щоденник емоцій</a>
+                {% if is_logged_in %}
+                    <a href="{{ url_for('my_appointments') }}" class="{{ 'is-active' if ep == 'my_appointments' }}">Мої записи</a>
+                {% endif %}
+            </nav>
+
+            <div class="nav-actions">
+                {% if is_logged_in %}
+                    <details class="user-menu">
+                        <summary class="user-menu__trigger">
+                            <span class="user-menu__avatar">{{ (current_user_name or '?')[0]|upper }}</span>
+                            <span class="user-menu__name">{{ current_user_name }}</span>
+                        </summary>
+                        <div class="user-menu__panel">
+                            <a href="{{ url_for('my_appointments') }}">{{ icon('calendar', 17) }} Мої записи</a>
+                            <a href="{{ url_for('favorites') }}" class="{{ 'is-active' if ep == 'favorites' }}">{{ icon('heart', 17) }} Обрані психологи</a>
+                            <a href="{{ url_for('saved_articles') }}" class="{{ 'is-active' if ep == 'saved_articles' }}">{{ icon('bookmark', 17) }} Збережені статті</a>
+                            <a href="{{ url_for('mood_diary') }}">{{ icon('smile', 17) }} Щоденник емоцій</a>
+                            <hr>
+                            <form method="POST" action="{{ url_for('logout') }}">
+                                <button type="submit" class="user-menu__logout">{{ icon('logout', 17) }} Вийти</button>
+                            </form>
+                        </div>
+                    </details>
+                {% else %}
+                    <a href="{{ url_for('login') }}" class="btn btn--ghost btn--sm">Увійти</a>
+                    <a href="{{ url_for('register') }}" class="btn btn--primary btn--sm">Реєстрація</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</header>
+
+<main id="main" class="{% block main_class %}page{% endblock %}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="container flash-stack" role="status" aria-live="polite">
+                {% for category, message in messages %}
+                    {% set kind = category if category in ('success', 'error', 'info') else 'info' %}
+                    <div class="flash flash--{{ kind }}">
+                        <span class="flash__icon">{{ icon('check' if kind == 'success' else 'alert' if kind == 'error' else 'info', 18) }}</span>
+                        <span class="flash__text">{{ message }}</span>
+                        <button type="button" class="flash__close" aria-label="Закрити" onclick="this.parentElement.remove()">{{ icon('x', 16) }}</button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-grid">
+        <div class="footer-brand">
+            <a href="{{ url_for('home') }}" class="brand">
+                <span class="brand__mark">{{ icon('leaf', 18) }}</span>
+                <span class="brand__name">MindCare</span>
+            </a>
+            <p>Простір психологічної підтримки: перевірені спеціалісти, корисні матеріали та щоденник емоцій.</p>
+        </div>
+        <div class="footer-col">
+            <h4>Платформа</h4>
+            <a href="{{ url_for('psychologists') }}">Психологи</a>
+            <a href="{{ url_for('articles') }}">Статті</a>
+            <a href="{{ url_for('mood_diary') }}">Щоденник емоцій</a>
+        </div>
+        <div class="footer-col footer-help">
+            <h4>Потрібна допомога зараз?</h4>
+            <p>Якщо вам важко чи небезпечно — не залишайтеся з цим наодинці.</p>
+            <a href="tel:7333" class="footer-hotline">{{ icon('phone', 16) }} 7333 — Lifeline Ukraine</a>
+            <a href="tel:112" class="footer-hotline">{{ icon('phone', 16) }} 112 — екстрена служба</a>
+        </div>
+    </div>
+    <div class="container footer-bottom">
+        <span>© 2026 MindCare</span>
+        <span>Зроблено з турботою 💚</span>
+    </div>
+</footer>
+
+<script>
+    // Close the user dropdown when clicking outside of it
+    document.addEventListener('click', function (e) {
+        document.querySelectorAll('details.user-menu[open]').forEach(function (d) {
+            if (!d.contains(e.target)) d.removeAttribute('open');
+        });
+    });
+    // Confirmation for destructive forms: <form data-confirm="...">
+    document.addEventListener('submit', function (e) {
+        var msg = e.target.getAttribute && e.target.getAttribute('data-confirm');
+        if (msg && !window.confirm(msg)) e.preventDefault();
+    });
+    // Auto-hide success messages
+    setTimeout(function () {
+        document.querySelectorAll('.flash--success').forEach(function (el) {
+            el.classList.add('is-leaving');
+            setTimeout(function () { el.remove(); }, 400);
+        });
+    }, 6000);
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

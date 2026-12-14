@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, psychologist_card, empty_state %}
+
+{% block title %}Психологи — MindCare{% endblock %}
+
+{% block content %}
+<section class="container page-head">
+    <span class="eyebrow">Знайдіть свого спеціаліста</span>
+    <h1>Наші психологи</h1>
+    <p class="lead">Оберіть спеціаліста відповідно до ваших потреб, міста та бюджету.</p>
+</section>
+
+<section class="container">
+    <form method="GET" action="{{ url_for('psychologists') }}" class="filters" id="filters">
+        <div class="field">
+            <label for="city">Місто</label>
+            <select name="city" id="city" class="auto-submit">
+                <option value="">Усі міста</option>
+                {% for city in cities %}
+                    <option value="{{ city[0] }}" {% if selected_city == city[0] %}selected{% endif %}>{{ city[0] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="specialization_id">Спеціалізація</label>
+            <select name="specialization_id" id="specialization_id" class="auto-submit">
+                <option value="">Усі спеціалізації</option>
+                {% for s in specializations %}
+                    <option value="{{ s[0] }}" {% if selected_specialization == s[0] %}selected{% endif %}>{{ s[1] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="max_price">Ціна до, грн</label>
+            <input type="number" name="max_price" id="max_price" min="0" step="100" inputmode="numeric"
+                   placeholder="Будь-яка"
+                   value="{{ selected_price|int if selected_price is not none else '' }}">
+        </div>
+
+        <div class="field">
+            <label for="sort_by">Сортування</label>
+            <select name="sort_by" id="sort_by" class="auto-submit">
+                <option value="">Рекомендовані</option>
+                <option value="rating" {% if selected_sort == 'rating' %}selected{% endif %}>За рейтингом</option>
+                <option value="price" {% if selected_sort == 'price' %}selected{% endif %}>Спершу дешевші</option>
+                <option value="experience" {% if selected_sort == 'experience' %}selected{% endif %}>Найбільший досвід</option>
+            </select>
+        </div>
+
+        <div class="filters__actions">
+            <button type="submit" class="btn btn--primary">{{ icon('search', 17) }} Знайти</button>
+        </div>
+    </form>
+</section>
+
+<section class="container section section--tight">
+    <div class="results-bar">
+        <p><strong>{{ psychologists|length|plural('спеціаліст', 'спеціалісти', 'спеціалістів') }}</strong>
+            {% if has_filters %}за вашими фільтрами{% endif %}</p>
+        {% if has_filters or selected_sort %}
+            <a href="{{ url_for('psychologists') }}" class="btn btn--text">{{ icon('x', 15) }} Скинути фільтри</a>
+        {% endif %}
+    </div>
+
+    {% if psychologists %}
+        <div class="grid grid--3">
+            {% for p in psychologists %}
+                {{ psychologist_card(p) }}
+            {% endfor %}
+        </div>
+    {% else %}
+        {{ empty_state('search', 'Нікого не знайдено', 'Спробуйте змінити місто, спеціалізацію або збільшити бюджет.', url_for('psychologists'), 'Показати всіх') }}
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Apply dropdown filters immediately — no need to press the button
+    document.querySelectorAll('.auto-submit').forEach(function (el) {
+        el.addEventListener('change', function () { el.form.submit(); });
+    });
+</script>
+{% endblock %}

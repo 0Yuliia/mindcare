@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, psychologist_card, article_card, avatar %}
+
+{% block title %}MindCare — психологічна підтримка поруч{% endblock %}
+
+{% block content %}
+<section class="container hero">
+    <div class="hero__text">
+        <span class="eyebrow">Турбота про себе починається тут</span>
+        {% if is_logged_in %}
+            <h1>Привіт, {{ current_user_name }}.<br>Як ви сьогодні?</h1>
+            <p class="lead">Зробіть запис у щоденнику емоцій, перегляньте свої консультації або знайдіть статтю, яка підтримає саме зараз.</p>
+            <div class="hero__actions">
+                <a href="{{ url_for('mood_diary') }}" class="btn btn--primary btn--lg">{{ icon('smile') }} Записати настрій</a>
+                <a href="{{ url_for('psychologists') }}" class="btn btn--ghost btn--lg">Знайти психолога</a>
+            </div>
+        {% else %}
+            <h1>Ваш психологічний добробут — <em>наш пріоритет</em></h1>
+            <p class="lead">Знайдіть спеціаліста, якому зможете довіритися, запишіться на зручний час і зробіть перший крок до внутрішньої гармонії.</p>
+            <div class="hero__actions">
+                <a href="{{ url_for('psychologists') }}" class="btn btn--primary btn--lg">{{ icon('search') }} Знайти психолога</a>
+                <a href="{{ url_for('register') }}" class="btn btn--ghost btn--lg">Створити акаунт</a>
+            </div>
+        {% endif %}
+        <ul class="hero__trust">
+            <li>{{ icon('shield', 16) }} Конфіденційно</li>
+            <li>{{ icon('check', 16) }} Перевірені спеціалісти</li>
+            <li>{{ icon('clock', 16) }} Запис за 1 хвилину</li>
+        </ul>
+    </div>
+
+    <div class="hero__visual">
+        {% if next_appointment %}
+            <a href="{{ url_for('my_appointments') }}" class="hero-card hero-card--appt">
+                <span class="eyebrow">Найближча консультація</span>
+                <div class="hero-card__row">
+                    {{ avatar(next_appointment[7], next_appointment[1], 'avatar--sm') }}
+                    <div>
+                        <strong>{{ next_appointment[1] }}</strong>
+                        <span class="muted">{{ next_appointment[3]|human_date }}, {{ next_appointment[4].strftime('%H:%M') }}</span>
+                    </div>
+                </div>
+            </a>
+        {% endif %}
+        <div class="hero-blob" aria-hidden="true">
+            <div class="hero-photos">
+                {% for p in top_psychologists %}
+                    {{ avatar(p[0], p[1], 'avatar--hero avatar--hero-' ~ loop.index) }}
+                {% endfor %}
+            </div>
+        </div>
+        <div class="hero-card hero-card--quote">
+            <span class="hero-card__emoji">🌿</span>
+            <p>«Просити про допомогу — це прояв сили, а не слабкості.»</p>
+        </div>
+    </div>
+</section>
+
+<section class="container section">
+    <div class="features">
+        <a href="{{ url_for('psychologists') }}" class="feature">
+            <span class="feature__icon feature__icon--sage">{{ icon('search', 22) }}</span>
+            <h3>Пошук психологів</h3>
+            <p>Фільтруйте за містом, ціною та спеціалізацією.</p>
+        </a>
+        <a href="{{ url_for('psychologists') }}" class="feature">
+            <span class="feature__icon feature__icon--peach">{{ icon('calendar', 22) }}</span>
+            <h3>Онлайн-запис</h3>
+            <p>Оберіть вільний слот — і консультацію заплановано.</p>
+        </a>
+        <a href="{{ url_for('mood_diary') }}" class="feature">
+            <span class="feature__icon feature__icon--lilac">{{ icon('smile', 22) }}</span>
+            <h3>Щоденник емоцій</h3>
+            <p>Відстежуйте настрій і помічайте закономірності.</p>
+        </a>
+        <a href="{{ url_for('articles') }}" class="feature">
+            <span class="feature__icon feature__icon--sky">{{ icon('book', 22) }}</span>
+            <h3>Корисні матеріали</h3>
+            <p>Статті про стрес, тривогу, стосунки та самооцінку.</p>
+        </a>
+    </div>
+</section>
+
+{% if top_psychologists %}
+<section class="container section">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Рекомендуємо</span>
+            <h2>Спеціалісти, яким довіряють</h2>
+        </div>
+        <a href="{{ url_for('psychologists') }}" class="link-arrow">Усі психологи {{ icon('arrow-right', 16) }}</a>
+    </div>
+    <div class="grid grid--3">
+        {% for p in top_psychologists %}
+            {{ psychologist_card(p) }}
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if latest_articles %}
+<section class="container section">
+    <div class="section-head">
+        <div>
+            <span class="eyebrow">Читають найчастіше</span>
+            <h2>Популярні статті</h2>
+        </div>
+        <a href="{{ url_for('articles') }}" class="link-arrow">Усі статті {{ icon('arrow-right', 16) }}</a>
+    </div>
+    <div class="grid grid--3">
+        {% for a in latest_articles %}
+            {{ article_card(a) }}
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if not is_logged_in %}
+<section class="container section">
+    <div class="cta-band">
+        <div>
+            <h2>Приєднуйтеся до MindCare</h2>
+            <p>Акаунт дає змогу записуватися на консультації, зберігати психологів і статті та вести щоденник емоцій.</p>
+        </div>
+        <div class="cta-band__actions">
+            <a href="{{ url_for('register') }}" class="btn btn--light btn--lg">Зареєструватися</a>
+            <a href="{{ url_for('login') }}" class="btn btn--outline-light btn--lg">Увійти</a>
+        </div>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

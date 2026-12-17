@@ -2,7 +2,7 @@
 {% from "macros.html" import icon, avatar, empty_state %}
 
 {% macro appt_card(a, state) -%}
-{# a = (id, name, city, date, time, status, price, psychologist_id) #}
+{# a = (id, name, city, date, time, status, price, psychologist_id, has_outcome, homework_total, homework_done) #}
 <article class="appt appt--{{ state }}">
     <div class="appt__date">
         <span class="appt__day">{{ a[3].day }}</span>
@@ -25,7 +25,12 @@
                 <button type="submit" class="btn btn--text btn--danger-text">Скасувати</button>
             </form>
         {% elif state == 'past' %}
-            <span class="badge badge--neutral">Завершено</span>
+            {% if a[8] %}
+                {% if a[9] %}<span class="badge {{ 'badge--green' if a[9] == a[10] else 'badge--neutral' }}">Завдання: {{ a[10] }} з {{ a[9] }}</span>{% endif %}
+                <a href="{{ url_for('session_outcome', appointment_id=a[0]) }}" class="btn btn--ghost btn--sm">Рекомендації</a>
+            {% else %}
+                <span class="badge badge--neutral">Завершено</span>
+            {% endif %}
             <a href="{{ url_for('psychologist_profile', psychologist_id=a[7]) }}#reviews" class="btn btn--text">Залишити відгук</a>
         {% else %}
             <span class="badge badge--red">Скасовано</span>

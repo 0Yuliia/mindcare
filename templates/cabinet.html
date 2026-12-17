@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, empty_state %}
+
+{% macro client_card(a, state) -%}
+{# a = (id, client, date, time, status, has_outcome, homework_total, homework_done) #}
+<article class="appt appt--{{ 'past' if state == 'finished' else 'upcoming' }}">
+    <div class="appt__date">
+        <span class="appt__day">{{ a[2].day }}</span>
+        <span class="appt__month">{{ (a[2]|human_date).split(' ')[1] }}</span>
+    </div>
+    <div class="appt__main">
+        <span class="appt__name">{{ a[1] }}</span>
+        <span class="muted small">{{ icon('clock', 14) }} {{ a[3].strftime('%H:%M') }}</span>
+    </div>
+    <div class="appt__side">
+        {% if state == 'waiting' %}
+            <a href="{{ url_for('cabinet_session', appointment_id=a[0]) }}" class="btn btn--primary btn--sm">Написати підсумок</a>
+        {% elif state == 'finished' %}
+            {% if a[6] %}<span class="badge {{ 'badge--green' if a[6] == a[7] else 'badge--neutral' }}">Завдання: {{ a[7] }} з {{ a[6] }}</span>{% endif %}
+            <a href="{{ url_for('cabinet_session', appointment_id=a[0]) }}" class="btn btn--ghost btn--sm">Переглянути</a>
+        {% else %}
+            <span class="badge badge--green">Заплановано</span>
+        {% endif %}
+    </div>
+</article>
+{%- endmacro %}
+
+{% block title %}Кабінет психолога — MindCare{% endblock %}
+
+{% block content %}
+<section class="container page-head">
+    <span class="eyebrow">Кабінет психолога</span>
+    <h1>Мої клієнти</h1>
+    <p class="lead">Консультації ваших клієнтів, підсумки зустрічей і домашні завдання.</p>
+</section>
+
+<div class="container"><div class="narrow">
+    {% if not upcoming and not waiting and not finished %}
+        {{ empty_state('calendar', 'Записів поки немає', 'Коли клієнт запишеться до вас, консультація з’явиться тут.') }}
+    {% else %}
+        {% if waiting %}
+            <section class="section section--tight">
+                <h2 class="list-title">Чекають на підсумок <span class="count">{{ waiting|length }}</span></h2>
+                <div class="appt-list">{% for a in waiting %}{{ client_card(a, 'waiting') }}{% endfor %}</div>
+            </section>
+        {% endif %}
+
+        <section class="section section--tight">
+            <h2 class="list-title">Майбутні <span class="count">{{ upcoming|length }}</span></h2>
+            {% if upcoming %}
+                <div class="appt-list">{% for a in upcoming %}{{ client_card(a, 'upcoming') }}{% endfor %}</div>
+            {% else %}
+                <div class="inline-empty">Немає запланованих консультацій.</div>
+            {% endif %}
+        </section>
+
+        {% if finished %}
+            <section class="section section--tight">
+                <h2 class="list-title">Завершені <span class="count">{{ finished|length }}</span></h2>
+                <div class="appt-list">{% for a in finished %}{{ client_card(a, 'finished') }}{% endfor %}</div>
+            </section>
+        {% endif %}
+    {% endif %}
+</div></div>
+{% endblock %}

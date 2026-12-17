@@ -4,9 +4,10 @@ from datetime import date, datetime, timedelta
 from functools import wraps
 from urllib.parse import urlparse
 
+import click
 from flask import (
     Flask, render_template, request, jsonify,
-    redirect, url_for, flash, session
+    redirect, url_for, flash, session, g
 )
 from markupsafe import Markup, escape
 from psycopg.errors import UniqueViolation
@@ -46,6 +47,16 @@ from database import (
     get_latest_articles,
     get_next_appointment,
     get_saved_article_ids,
+    get_psychologist_by_user,
+    link_psychologist_account,
+    get_psychologist_appointments,
+    get_session_for_psychologist,
+    get_session_for_client,
+    save_session_outcome,
+    get_homework,
+    add_homework,
+    delete_homework,
+    update_homework_progress,
 )
 
 app = Flask(__name__)
@@ -174,6 +185,8 @@ def inject_globals():
     return {
         "current_user_name": session.get("user_name"),
         "is_logged_in": bool(session.get("user_id")),
+        "is_psychologist": current_psychologist() is not None,
+        "own_profile_id": (current_psychologist() or (None,))[0],
         "MOODS": MOODS,
     }
 
@@ -207,6 +220,39 @@ def login_required(message="Спочатку увійдіть у свій ака
     return decorator
 
 
+def current_psychologist():
+    """(id, name) of the profile owned by the logged-in user, or None.
+
+    Read from the database once per request, so access is lost immediately
+    when the account is unlinked from the profile.
+    """
+    if "psychologist" not in g:
+        user_id = session.get("user_id")
+        g.psychologist = get_psychologist_by_user(user_id) if user_id else None
+    return g.psychologist
+
+
+def psychologist_required(view):
+    @wraps(view)
+    @login_required("Увійдіть, щоб відкрити кабінет психолога.")
+    def wrapped(*args, **kwargs):
+        if current_psychologist() is None:
+            return render_template("404.html"), 404
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def client_only(view):
+    """Booking, reviews, favorites and the diary belong to clients."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if current_psychologist() is not None:
+            flash("Ця функція доступна лише клієнтам.", "info")
+            return redirect(url_for("cabinet"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
 def back_to(default_endpoint, **values):
     return redirect(safe_next(request.form.get("next")) or url_for(default_endpoint, **values))
 
@@ -217,6 +263,9 @@ def back_to(default_endpoint, **values):
 
 @app.route("/")
 def home():
+    if current_psychologist() is not None:
+        return redirect(url_for("cabinet"))
+
     next_appointment = None
     if session.get("user_id"):
         next_appointment = get_next_appointment(session["user_id"])
@@ -286,6 +335,7 @@ def psychologist_profile(psychologist_id):
 
 @app.route("/add-review/<int:psychologist_id>", methods=["POST"])
 @login_required("Увійдіть, щоб залишити відгук.")
+@client_only
 def add_psychologist_review(psychologist_id):
     psychologist = get_psychologist_by_id(psychologist_id)
 
@@ -381,6 +431,7 @@ def logout():
 
 @app.route("/book/<int:psychologist_id>", methods=["GET", "POST"])
 @login_required()
+@client_only
 def book_appointment(psychologist_id):
     psychologist = get_psychologist_by_id(psychologist_id)
 
@@ -459,6 +510,7 @@ def taken_slots(psychologist_id):
 
 @app.route("/my-appointments")
 @login_required()
+@client_only
 def my_appointments():
     now = datetime.now()
     upcoming, past, cancelled = [], [], []
@@ -484,6 +536,7 @@ def my_appointments():
 
 @app.route("/cancel-appointment/<int:appointment_id>", methods=["POST"])
 @login_required()
+@client_only
 def cancel_user_appointment(appointment_id):
     if cancel_appointment(appointment_id, session["user_id"]):
         flash("Запис скасовано.", "success")
@@ -494,6 +547,7 @@ def cancel_user_appointment(appointment_id):
 
 @app.route("/favorites")
 @login_required()
+@client_only
 def favorites():
     return render_template(
         "favorites.html",
@@ -503,6 +557,7 @@ def favorites():
 
 @app.route("/favorite/<int:psychologist_id>", methods=["POST"])
 @login_required()
+@client_only
 def favorite_psychologist(psychologist_id):
     psychologist = get_psychologist_by_id(psychologist_id)
 
@@ -575,6 +630,7 @@ def save_article(article_id):
 
 @app.route("/delete-mood-entry/<int:entry_id>", methods=["POST"])
 @login_required("Увійдіть у свій акаунт.")
+@client_only
 def delete_mood_entry_route(entry_id):
     if delete_mood_entry(entry_id, session["user_id"]):
         flash("Запис видалено.", "success")
@@ -585,6 +641,7 @@ def delete_mood_entry_route(entry_id):
 
 @app.route("/mood-diary", methods=["GET", "POST"])
 @login_required("Увійдіть, щоб користуватися щоденником емоцій.")
+@client_only
 def mood_diary():
     if request.method == "POST":
         mood_level = request.form.get("mood_level", type=int)
@@ -626,6 +683,166 @@ def mood_diary():
         emotions=EMOTIONS,
         emotion_icons=dict(EMOTIONS),
     )
+
+
+# ---------------------------------------------------------------------------
+# Session outcomes: client side
+# ---------------------------------------------------------------------------
+
+@app.route("/my-appointments/<int:appointment_id>")
+@login_required()
+@client_only
+def session_outcome(appointment_id):
+    consultation = get_session_for_client(appointment_id, session["user_id"])
+
+    if consultation is None:
+        return render_template("404.html", message="Підсумок консультації не знайдено."), 404
+
+    return render_template(
+        "session_outcome.html",
+        consultation=consultation,
+        homework=get_homework(appointment_id),
+        today=date.today(),
+    )
+
+
+@app.route("/homework/<int:homework_id>", methods=["POST"])
+@login_required()
+@client_only
+def homework_progress(homework_id):
+    is_done = request.form.get("is_done") == "1"
+    comment = request.form.get("comment", "").strip()[:1000]
+
+    appointment_id = update_homework_progress(
+        homework_id, session["user_id"], is_done, comment
+    )
+    if appointment_id is None:
+        return render_template("404.html", message="Завдання не знайдено."), 404
+
+    flash("Завдання виконано. Гарна робота!" if is_done else "Зміни збережено.", "success")
+    return redirect(url_for("session_outcome", appointment_id=appointment_id) + "#homework")
+
+
+# ---------------------------------------------------------------------------
+# Psychologist cabinet
+# ---------------------------------------------------------------------------
+
+@app.route("/cabinet")
+@psychologist_required
+def cabinet():
+    now = datetime.now()
+    upcoming, waiting, finished = [], [], []
+
+    for appt in get_psychologist_appointments(current_psychologist()[0]):
+        if datetime.combine(appt[2], appt[3]) > now:
+            upcoming.append(appt)
+        elif appt[5]:
+            finished.append(appt)
+        else:
+            waiting.append(appt)
+
+    upcoming.sort(key=lambda a: (a[2], a[3]))
+
+    return render_template(
+        "cabinet.html",
+        psychologist=current_psychologist(),
+        upcoming=upcoming,
+        waiting=waiting,
+        finished=finished,
+    )
+
+
+@app.route("/cabinet/sessions/<int:appointment_id>", methods=["GET", "POST"])
+@psychologist_required
+def cabinet_session(appointment_id):
+    psychologist_id = current_psychologist()[0]
+    consultation = get_session_for_psychologist(appointment_id, psychologist_id)
+
+    if consultation is None:
+        return render_template("404.html", message="Консультацію не знайдено."), 404
+
+    if datetime.combine(consultation[4], consultation[5]) > datetime.now():
+        flash("Підсумок можна додати після початку консультації.", "info")
+        return redirect(url_for("cabinet"))
+
+    summary, recommendations = consultation[7] or "", consultation[8] or ""
+
+    if request.method == "POST":
+        summary = request.form.get("summary", "").strip()[:4000]
+        recommendations = request.form.get("recommendations", "").strip()[:4000]
+
+        if not summary:
+            flash("Напишіть короткий підсумок консультації.", "error")
+        elif save_session_outcome(appointment_id, psychologist_id, summary, recommendations):
+            flash("Підсумок збережено. Клієнт уже бачить його у своїх записах.", "success")
+            return redirect(url_for("cabinet_session", appointment_id=appointment_id) + "#homework")
+        else:
+            flash("Не вдалося зберегти підсумок.", "error")
+
+    return render_template(
+        "cabinet_session.html",
+        consultation=consultation,
+        summary=summary,
+        recommendations=recommendations,
+        homework=get_homework(appointment_id),
+        today=date.today(),
+    )
+
+
+@app.route("/cabinet/sessions/<int:appointment_id>/homework", methods=["POST"])
+@psychologist_required
+def cabinet_add_homework(appointment_id):
+    page = redirect(url_for("cabinet_session", appointment_id=appointment_id) + "#homework")
+    task = request.form.get("task", "").strip()[:500]
+    raw_date = request.form.get("due_date", "")
+    due_date = None
+
+    if not task:
+        flash("Опишіть завдання.", "error")
+        return page
+
+    if raw_date:
+        try:
+            due_date = datetime.strptime(raw_date, "%Y-%m-%d").date()
+        except ValueError:
+            flash("Некоректна дата.", "error")
+            return page
+        if due_date < date.today():
+            flash("Термін виконання не може бути в минулому.", "error")
+            return page
+
+    if add_homework(appointment_id, current_psychologist()[0], task, due_date):
+        flash("Завдання додано.", "success")
+    else:
+        flash("Спочатку збережіть підсумок консультації.", "error")
+    return page
+
+
+@app.route("/cabinet/homework/<int:homework_id>/delete", methods=["POST"])
+@psychologist_required
+def cabinet_delete_homework(homework_id):
+    appointment_id = delete_homework(homework_id, current_psychologist()[0])
+
+    if appointment_id is None:
+        flash("Це завдання не можна видалити.", "error")
+        return redirect(url_for("cabinet"))
+
+    flash("Завдання видалено.", "success")
+    return redirect(url_for("cabinet_session", appointment_id=appointment_id) + "#homework")
+
+
+@app.cli.command("link-psychologist")
+@click.argument("psychologist_id", type=int)
+@click.argument("email")
+def link_psychologist(psychologist_id, email):
+    """Give a registered user access to a psychologist's cabinet."""
+    try:
+        row = link_psychologist_account(psychologist_id, email.strip().lower())
+    except UniqueViolation:
+        raise click.ClickException("Цей акаунт уже прив'язано до іншого психолога.")
+    if row is None:
+        raise click.ClickException("Психолога або користувача з таким email не знайдено.")
+    click.echo(f"Доступ до кабінету надано: {row[0]}")
 
 
 @app.errorhandler(404)

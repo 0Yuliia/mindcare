@@ -222,7 +222,13 @@ def get_user_appointments(user_id):
                     a.time,
                     a.status,
                     p.price,
-                    p.id
+                    p.id,
+                    EXISTS (SELECT 1 FROM session_outcomes o
+                            WHERE o.appointment_id = a.id) AS has_outcome,
+                    (SELECT COUNT(*) FROM homework h
+                     WHERE h.appointment_id = a.id) AS homework_total,
+                    (SELECT COUNT(*) FROM homework h
+                     WHERE h.appointment_id = a.id AND h.is_done) AS homework_done
                 FROM appointments a
                 JOIN psychologists p
                     ON a.psychologist_id = p.id
@@ -240,7 +246,7 @@ def cancel_appointment(appointment_id, user_id):
                 SET status = 'Скасовано'
                 WHERE id = %s
                   AND user_id = %s
-                  AND status != 'Скасовано'
+                  AND status NOT IN ('Скасовано', 'Завершено')
                 RETURNING id
             """, (appointment_id, user_id))
 
@@ -617,3 +623,197 @@ def get_saved_article_ids(user_id):
                 (user_id,),
             )
             return {row[0] for row in cur.fetchall()}
+
+
+# ---------- psychologist cabinet, session outcomes and homework ----------
+
+def get_psychologist_by_user(user_id):
+    """(id, name) of the psychologist profile owned by this account, or None."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, name FROM psychologists WHERE user_id = %s",
+                (user_id,),
+            )
+            return cur.fetchone()
+
+
+def link_psychologist_account(psychologist_id, email):
+    """Give a registered user access to the cabinet of this psychologist."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                UPDATE psychologists p
+                SET user_id = u.id
+                FROM users u
+                WHERE p.id = %s
+                  AND u.email = %s
+                RETURNING p.name
+            """, (psychologist_id, email))
+
+            return cur.fetchone()
+
+
+def get_psychologist_appointments(psychologist_id):
+    """(id, client, date, time, status, has_outcome, homework_total, homework_done)"""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT
+                    a.id,
+                    u.name,
+                    a.date,
+                    a.time,
+                    a.status,
+                    o.id IS NOT NULL,
+                    COUNT(h.id),
+                    COUNT(h.id) FILTER (WHERE h.is_done)
+                FROM appointments a
+                JOIN users u
+                    ON a.user_id = u.id
+                LEFT JOIN session_outcomes o
+                    ON o.appointment_id = a.id
+                LEFT JOIN homework h
+                    ON h.appointment_id = a.id
+                WHERE a.psychologist_id = %s
+                  AND a.status != 'Скасовано'
+                GROUP BY a.id, u.name, o.id
+                ORDER BY a.date DESC, a.time DESC
+            """, (psychologist_id,))
+
+            return cur.fetchall()
+
+
+# Session row: (id, client, psychologist, psychologist_id, date, time, status,
+#               summary, recommendations)
+SESSION_SQL = """
+    SELECT a.id, u.name, p.name, p.id, a.date, a.time, a.status,
+           o.summary, o.recommendations
+    FROM appointments a
+    JOIN users u ON a.user_id = u.id
+    JOIN psychologists p ON a.psychologist_id = p.id
+    LEFT JOIN session_outcomes o ON o.appointment_id = a.id
+    WHERE a.id = %s
+"""
+
+
+def get_session_for_psychologist(appointment_id, psychologist_id):
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                SESSION_SQL + " AND a.psychologist_id = %s AND a.status != 'Скасовано'",
+                (appointment_id, psychologist_id),
+            )
+            return cur.fetchone()
+
+
+def get_session_for_client(appointment_id, user_id):
+    """Only sessions that already have an outcome are visible to the client."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                SESSION_SQL + " AND a.user_id = %s AND o.id IS NOT NULL",
+                (appointment_id, user_id),
+            )
+            return cur.fetchone()
+
+
+def save_session_outcome(appointment_id, psychologist_id, summary, recommendations):
+    """Mark the appointment as finished and create or update its outcome.
+
+    Both changes run in one transaction. Returns False if the appointment
+    belongs to another psychologist, is cancelled or has not started yet.
+    """
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                UPDATE appointments
+                SET status = 'Завершено'
+                WHERE id = %s
+                  AND psychologist_id = %s
+                  AND status != 'Скасовано'
+                  AND (date + time) <= LOCALTIMESTAMP
+                RETURNING id
+            """, (appointment_id, psychologist_id))
+
+            if cur.fetchone() is None:
+                return False
+
+            cur.execute("""
+                INSERT INTO session_outcomes (appointment_id, summary, recommendations)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (appointment_id) DO UPDATE
+                SET summary = EXCLUDED.summary,
+                    recommendations = EXCLUDED.recommendations,
+                    updated_at = CURRENT_TIMESTAMP
+            """, (appointment_id, summary, recommendations))
+
+            return True
+
+
+def get_homework(appointment_id):
+    """(id, task, due_date, is_done, client_comment)"""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT id, task, due_date, is_done, client_comment
+                FROM homework
+                WHERE appointment_id = %s
+                ORDER BY due_date NULLS LAST, id
+            """, (appointment_id,))
+
+            return cur.fetchall()
+
+
+def add_homework(appointment_id, psychologist_id, task, due_date):
+    """Homework can be added only to the psychologist's own finished session."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO homework (appointment_id, task, due_date)
+                SELECT a.id, %s, %s::date
+                FROM appointments a
+                JOIN session_outcomes o ON o.appointment_id = a.id
+                WHERE a.id = %s
+                  AND a.psychologist_id = %s
+                RETURNING id
+            """, (task, due_date, appointment_id, psychologist_id))
+
+            return cur.fetchone() is not None
+
+
+def delete_homework(homework_id, psychologist_id):
+    """Returns the appointment id, or None if the task is done or not found."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                DELETE FROM homework h
+                USING appointments a
+                WHERE h.appointment_id = a.id
+                  AND h.id = %s
+                  AND a.psychologist_id = %s
+                  AND NOT h.is_done
+                RETURNING a.id
+            """, (homework_id, psychologist_id))
+
+            row = cur.fetchone()
+            return row[0] if row else None
+
+
+def update_homework_progress(homework_id, user_id, is_done, comment):
+    """Client's answer. Returns the appointment id, or None if it is not theirs."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                UPDATE homework h
+                SET is_done = %s,
+                    client_comment = %s
+                FROM appointments a
+                WHERE h.appointment_id = a.id
+                  AND h.id = %s
+                  AND a.user_id = %s
+                RETURNING a.id
+            """, (is_done, comment, homework_id, user_id))
+
+            row = cur.fetchone()
+            return row[0] if row else None

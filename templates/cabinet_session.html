@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{# consultation = (id, client, psychologist, psychologist_id, date, time, status, summary, recommendations) #}
+
+{% block title %}Підсумок консультації — MindCare{% endblock %}
+
+{% block content %}
+<section class="container page-head page-head--sm">
+    <a href="{{ url_for('cabinet') }}" class="link-arrow">{{ icon('arrow-left', 15) }} Мої клієнти</a>
+    <h1>{{ consultation[1] }}</h1>
+    <p class="muted">Консультація {{ consultation[4]|human_date }} о {{ consultation[5].strftime('%H:%M') }}</p>
+</section>
+
+<div class="container"><div class="narrow section--tight">
+    <section class="card">
+        <h2 class="card-title">Підсумок і рекомендації</h2>
+        <form method="POST" class="form-stack form-stack--flush">
+            <div class="field">
+                <label for="summary">Підсумок зустрічі</label>
+                <textarea id="summary" name="summary" rows="4" maxlength="4000" required placeholder="Про що говорили, до чого дійшли">{{ summary }}</textarea>
+            </div>
+            <div class="field">
+                <label for="recommendations">Рекомендації <span class="muted">(необов’язково)</span></label>
+                <textarea id="recommendations" name="recommendations" rows="4" maxlength="4000" placeholder="Що варто робити до наступної зустрічі">{{ recommendations }}</textarea>
+            </div>
+            <p class="muted small">Клієнт побачить цей текст у розділі «Мої записи».</p>
+            <div><button type="submit" class="btn btn--primary">{{ 'Зберегти зміни' if consultation[7] else 'Зберегти й завершити консультацію' }}</button></div>
+        </form>
+    </section>
+
+    <section class="card" id="homework">
+        <h2 class="card-title">Домашні завдання</h2>
+        {% if not consultation[7] %}
+            <p class="muted">Завдання можна додати, щойно ви збережете підсумок.</p>
+        {% else %}
+            {% if homework %}
+                <ul class="hw-list">
+                    {% for h in homework %}
+                        <li class="hw {{ 'is-done' if h[3] }}">
+                            <div class="hw__main">
+                                <p class="hw__task">{{ h[1] }}</p>
+                                <p class="hw__meta">
+                                    <span class="badge {{ 'badge--green' if h[3] else 'badge--neutral' }}">{{ 'Виконано' if h[3] else 'Ще не виконано' }}</span>
+                                    {% if h[2] %}<span class="muted small">до {{ h[2]|human_date }}</span>{% endif %}
+                                </p>
+                                {% if h[4] %}<p class="hw__comment"><strong>Коментар клієнта:</strong> {{ h[4] }}</p>{% endif %}
+                            </div>
+                            {% if not h[3] %}
+                                <form method="POST" action="{{ url_for('cabinet_delete_homework', homework_id=h[0]) }}" data-confirm="Видалити це завдання?">
+                                    <button type="submit" class="btn btn--icon btn--icon-sm" aria-label="Видалити завдання: {{ h[1] }}">{{ icon('trash', 16) }}</button>
+                                </form>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            <form method="POST" action="{{ url_for('cabinet_add_homework', appointment_id=consultation[0]) }}" class="hw-add">
+                <div class="field">
+                    <label for="task">Нове завдання</label>
+                    <input type="text" id="task" name="task" maxlength="500" required placeholder="Наприклад: щовечора записувати три емоції дня">
+                </div>
+                <div class="field">
+                    <label for="due_date">Виконати до</label>
+                    <input type="date" id="due_date" name="due_date" min="{{ today.isoformat() }}">
+                </div>
+                <button type="submit" class="btn btn--ghost">Додати</button>
+            </form>
+        {% endif %}
+    </section>
+</div></div>
+{% endblock %}

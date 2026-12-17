@@ -10,8 +10,10 @@ sys.path.insert(0, ".")
 from app import app  # noqa: E402
 from database import get_connection  # noqa: E402
 
-# Test-only account, created and deleted by this script.
+# Test-only accounts, created and deleted by this script.
 EMAIL = "qa.tester@mindcare.test"
+PSY_EMAIL = "qa.psychologist@mindcare.test"
+OTHER_EMAIL = "qa.other@mindcare.test"
 PASSWORD = "qa-test-pass-123"
 
 failures = []
@@ -25,9 +27,8 @@ def check(cond, label):
 
 def cleanup():
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute("SELECT id FROM users WHERE email=%s", (EMAIL,))
-        row = cur.fetchone()
-        if row:
+        cur.execute("SELECT id FROM users WHERE email = ANY(%s)", ([EMAIL, PSY_EMAIL, OTHER_EMAIL],))
+        for row in cur.fetchall():
             for t in ("reviews", "favorites", "saved_articles", "mood_entries", "appointments"):
                 cur.execute(f"DELETE FROM {t} WHERE user_id=%s", (row[0],))
             cur.execute("DELETE FROM users WHERE id=%s", (row[0],))
@@ -122,6 +123,83 @@ check("Найближча консультація" in r.text, "home shows next 
 appt_id = re.search(r"/cancel-appointment/(\d+)", c.get("/my-appointments").text).group(1)
 r = c.post(f"/cancel-appointment/{appt_id}", follow_redirects=True)
 check("Запис скасовано" in r.text and "Скасовані" in r.text, "cancel moves to cancelled section")
+
+print("Psychologist cabinet, outcomes and homework")
+psy, other = app.test_client(), app.test_client()
+psy.post("/register", data={"name": "QA Psy", "email": PSY_EMAIL, "password": PASSWORD})
+other.post("/register", data={"name": "QA Other", "email": OTHER_EMAIL, "password": PASSWORD})
+check("/login" in anon.get("/cabinet").headers.get("Location", ""), "anon cabinet -> login")
+check(c.get("/cabinet").status_code == 404, "ordinary client has no cabinet")
+check("/cabinet" not in c.get("/").text, "client does not see the cabinet link")
+
+with get_connection() as conn, conn.cursor() as cur:
+    cur.execute("SELECT id FROM psychologists WHERE user_id IS NULL ORDER BY id DESC LIMIT 2")
+    own_id, foreign_id = (row[0] for row in cur.fetchall())
+    ids = []
+    for pid, day_shift, status in ((own_id, -2, "Заплановано"), (own_id, 2, "Заплановано"),
+                                   (own_id, -3, "Скасовано"), (foreign_id, -2, "Заплановано")):
+        cur.execute("INSERT INTO appointments (user_id, psychologist_id, date, time, status) "
+                    "SELECT id, %s, %s, '08:00', %s FROM users WHERE email=%s RETURNING id",
+                    (pid, date.today() + timedelta(days=day_shift), status, EMAIL))
+        ids.append(cur.fetchone()[0])
+past_id, future_id, cancelled_id, foreign_appt = ids
+
+r = app.test_cli_runner().invoke(args=["link-psychologist", str(own_id), PSY_EMAIL])
+check("Доступ до кабінету надано" in r.output, "CLI links account to profile")
+r = psy.get("/cabinet")
+check(r.status_code == 200 and "Чекають на підсумок" in r.text, "psychologist opens the cabinet")
+check(not any(x in r.text for x in ("/mood-diary", "/my-appointments", "/favorites")), "psychologist menu has no client items")
+check(psy.get("/").headers.get("Location") == "/cabinet", "psychologist home page is the cabinet")
+blocked = [psy.get(u) for u in (f"/book/{foreign_id}", "/mood-diary", "/my-appointments", "/favorites")]
+blocked += [psy.post(u, data={"rating": 5}) for u in (f"/book/{foreign_id}", f"/favorite/{foreign_id}", f"/add-review/{foreign_id}")]
+check(all(x.headers.get("Location") == "/cabinet" for x in blocked), "client actions are closed for psychologists")
+r = psy.get(f"/psychologists/{own_id}")
+check("Так вашу анкету бачать клієнти" in r.text and f"/book/{own_id}" not in r.text and "review-form" not in r.text,
+      "own profile has no booking or review form")
+
+outcome = {"summary": "Підсумок <b>QA</b>", "recommendations": "Більше спати"}
+check(c.get(f"/my-appointments/{past_id}").status_code == 404, "no outcome yet -> 404 for client")
+psy.post(f"/cabinet/sessions/{past_id}/homework", data={"task": "зарано"})
+r = psy.post(f"/cabinet/sessions/{past_id}", data={"summary": "  "})
+check("Напишіть короткий підсумок" in r.text, "empty summary rejected")
+r = psy.post(f"/cabinet/sessions/{past_id}", data=outcome, follow_redirects=True)
+check("Підсумок збережено" in r.text, "outcome saved")
+check("зарано" not in r.text, "homework before the outcome is not stored")
+psy.post(f"/cabinet/sessions/{future_id}", data=outcome)
+psy.post(f"/cabinet/sessions/{cancelled_id}", data=outcome)
+r = psy.post(f"/cabinet/sessions/{foreign_appt}", data=outcome)
+check(r.status_code == 404, "another psychologist's session -> 404")
+with get_connection() as conn:
+    rows = conn.execute("SELECT appointment_id FROM session_outcomes WHERE appointment_id = ANY(%s)", (ids,)).fetchall()
+    status = conn.execute("SELECT status FROM appointments WHERE id=%s", (past_id,)).fetchone()[0]
+check(rows == [(past_id,)], "no outcome for future, cancelled or foreign sessions")
+check(status == "Завершено", "outcome marks the appointment as finished")
+
+hw_url = f"/cabinet/sessions/{past_id}/homework"
+r = psy.post(hw_url, data={"task": "Завдання А", "due_date": (date.today() + timedelta(days=5)).isoformat()}, follow_redirects=True)
+check("Завдання А" in r.text, "homework added")
+r = psy.post(hw_url, data={"task": "Старе", "due_date": "2020-01-01"}, follow_redirects=True)
+check("не може бути в минулому" in r.text, "past due date rejected")
+r = psy.post(hw_url, data={"task": "Завдання Б"}, follow_redirects=True)
+hw_ids = [int(x) for x in re.findall(r"/cabinet/homework/(\d+)/delete", r.text)]
+check(len(hw_ids) == 2, "two tasks listed")
+
+r = c.get(f"/my-appointments/{past_id}")
+check("Більше спати" in r.text and "Завдання А" in r.text, "client sees recommendations and homework")
+check("&lt;b&gt;QA" in r.text, "outcome text is escaped")
+check(other.get(f"/my-appointments/{past_id}").status_code == 404, "another client cannot open the outcome")
+check(other.post(f"/homework/{hw_ids[0]}", data={"is_done": "1"}).status_code == 404, "another client cannot change homework")
+r = c.post(f"/homework/{hw_ids[0]}", data={"is_done": "1", "comment": "Зроблено QA"}, follow_redirects=True)
+check("Завдання виконано" in r.text and "1 з 2" in r.text, "client marks homework as done")
+check("Завдання: 1 з 2" in c.get("/my-appointments").text, "progress shown in my appointments")
+check("Зроблено QA" in psy.get(f"/cabinet/sessions/{past_id}").text, "psychologist sees the client's comment")
+psy.post(f"/cabinet/homework/{hw_ids[0]}/delete")
+psy.post(f"/cabinet/homework/{hw_ids[1]}/delete")
+r = psy.get(f"/cabinet/sessions/{past_id}")
+check("Завдання А" in r.text and "Завдання Б" not in r.text, "only unfinished homework can be deleted")
+c.post(f"/cancel-appointment/{past_id}")
+check(c.get(f"/my-appointments/{past_id}").status_code == 200 and "Рекомендації" in c.get("/my-appointments").text,
+      "finished appointment cannot be cancelled")
 
 print("Plurals")
 from app import plural  # noqa: E402

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, avatar %}
+{# consultation = (id, client, psychologist, psychologist_id, date, time, status, summary, recommendations) #}
+
+{% block title %}Рекомендації психолога — MindCare{% endblock %}
+
+{% block content %}
+<section class="container page-head page-head--sm">
+    <a href="{{ url_for('my_appointments') }}" class="link-arrow">{{ icon('arrow-left', 15) }} Мої записи</a>
+    <h1>Після консультації</h1>
+    <div class="appt__who">
+        {{ avatar(consultation[3], consultation[2], 'avatar--sm') }}
+        <div>
+            <a href="{{ url_for('psychologist_profile', psychologist_id=consultation[3]) }}" class="appt__name">{{ consultation[2] }}</a>
+            <span class="muted small">{{ consultation[4]|human_date }} о {{ consultation[5].strftime('%H:%M') }}</span>
+        </div>
+    </div>
+</section>
+
+<div class="container"><div class="narrow section--tight">
+    <section class="card">
+        <h2 class="card-title">Підсумок зустрічі</h2>
+        <p class="pre-line">{{ consultation[7] }}</p>
+        {% if consultation[8] %}
+            <h2 class="card-title card-title--next">Рекомендації</h2>
+            <p class="pre-line">{{ consultation[8] }}</p>
+        {% endif %}
+    </section>
+
+    {% if homework %}
+        <section class="card" id="homework">
+            <h2 class="card-title">Домашні завдання <span class="count">{{ homework|selectattr(3)|list|length }} з {{ homework|length }}</span></h2>
+            <ul class="hw-list">
+                {% for h in homework %}
+                    <li class="hw {{ 'is-done' if h[3] }}">
+                        <form method="POST" action="{{ url_for('homework_progress', homework_id=h[0]) }}" class="hw__main">
+                            <p class="hw__task">{{ h[1] }}</p>
+                            <p class="hw__meta">
+                                {% if h[3] %}<span class="badge badge--green">Виконано</span>
+                                {% elif h[2] and h[2] < today %}<span class="badge badge--red">Термін минув</span>{% endif %}
+                                {% if h[2] %}<span class="muted small">до {{ h[2]|human_date }}</span>{% endif %}
+                            </p>
+                            <div class="field">
+                                <label for="comment-{{ h[0] }}">Коментар для психолога <span class="muted">(необов’язково)</span></label>
+                                <textarea id="comment-{{ h[0] }}" name="comment" rows="2" maxlength="1000" placeholder="Що вийшло, що було складно">{{ h[4] }}</textarea>
+                            </div>
+                            <div class="hw__actions">
+                                {% if h[3] %}
+                                    <button type="submit" name="is_done" value="1" class="btn btn--ghost btn--sm">Зберегти коментар</button>
+                                    <button type="submit" name="is_done" value="0" class="btn btn--text">Позначити невиконаним</button>
+                                {% else %}
+                                    <button type="submit" name="is_done" value="1" class="btn btn--primary btn--sm">{{ icon('check', 16) }} Виконано</button>
+                                    <button type="submit" name="is_done" value="0" class="btn btn--text">Лише зберегти коментар</button>
+                                {% endif %}
+                            </div>
+                        </form>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+</div></div>
+{% endblock %}

@@ -31,11 +31,17 @@
 
         <div class="nav-panel">
             <nav class="main-nav" aria-label="Основна навігація">
-                <a href="{{ url_for('psychologists') }}" class="{{ 'is-active' if ep.startswith('psychologist') or ep == 'book_appointment' }}">Психологи</a>
-                <a href="{{ url_for('articles') }}" class="{{ 'is-active' if ep in ('articles', 'article_detail') }}">Статті</a>
-                <a href="{{ url_for('mood_diary') }}" class="{{ 'is-active' if ep == 'mood_diary' }}">Щоденник емоцій</a>
-                {% if is_logged_in %}
-                    <a href="{{ url_for('my_appointments') }}" class="{{ 'is-active' if ep == 'my_appointments' }}">Мої записи</a>
+                {% if is_psychologist %}
+                    <a href="{{ url_for('cabinet') }}" class="{{ 'is-active' if ep.startswith('cabinet') }}">Мої клієнти</a>
+                    <a href="{{ url_for('psychologist_profile', psychologist_id=own_profile_id) }}" class="{{ 'is-active' if ep == 'psychologist_profile' }}">Моя анкета</a>
+                    <a href="{{ url_for('articles') }}" class="{{ 'is-active' if ep in ('articles', 'article_detail') }}">Статті</a>
+                {% else %}
+                    <a href="{{ url_for('psychologists') }}" class="{{ 'is-active' if ep.startswith('psychologist') or ep == 'book_appointment' }}">Психологи</a>
+                    <a href="{{ url_for('articles') }}" class="{{ 'is-active' if ep in ('articles', 'article_detail') }}">Статті</a>
+                    <a href="{{ url_for('mood_diary') }}" class="{{ 'is-active' if ep == 'mood_diary' }}">Щоденник емоцій</a>
+                    {% if is_logged_in %}
+                        <a href="{{ url_for('my_appointments') }}" class="{{ 'is-active' if ep in ('my_appointments', 'session_outcome') }}">Мої записи</a>
+                    {% endif %}
                 {% endif %}
             </nav>
 
@@ -47,10 +53,16 @@
                             <span class="user-menu__name">{{ current_user_name }}</span>
                         </summary>
                         <div class="user-menu__panel">
-                            <a href="{{ url_for('my_appointments') }}">{{ icon('calendar', 17) }} Мої записи</a>
-                            <a href="{{ url_for('favorites') }}" class="{{ 'is-active' if ep == 'favorites' }}">{{ icon('heart', 17) }} Обрані психологи</a>
-                            <a href="{{ url_for('saved_articles') }}" class="{{ 'is-active' if ep == 'saved_articles' }}">{{ icon('bookmark', 17) }} Збережені статті</a>
-                            <a href="{{ url_for('mood_diary') }}">{{ icon('smile', 17) }} Щоденник емоцій</a>
+                            {% if is_psychologist %}
+                                <a href="{{ url_for('cabinet') }}">{{ icon('calendar', 17) }} Мої клієнти</a>
+                                <a href="{{ url_for('psychologist_profile', psychologist_id=own_profile_id) }}">{{ icon('user', 17) }} Моя анкета</a>
+                                <a href="{{ url_for('saved_articles') }}" class="{{ 'is-active' if ep == 'saved_articles' }}">{{ icon('bookmark', 17) }} Збережені статті</a>
+                            {% else %}
+                                <a href="{{ url_for('my_appointments') }}">{{ icon('calendar', 17) }} Мої записи</a>
+                                <a href="{{ url_for('favorites') }}" class="{{ 'is-active' if ep == 'favorites' }}">{{ icon('heart', 17) }} Обрані психологи</a>
+                                <a href="{{ url_for('saved_articles') }}" class="{{ 'is-active' if ep == 'saved_articles' }}">{{ icon('bookmark', 17) }} Збережені статті</a>
+                                <a href="{{ url_for('mood_diary') }}">{{ icon('smile', 17) }} Щоденник емоцій</a>
+                            {% endif %}
                             <hr>
                             <form method="POST" action="{{ url_for('logout') }}">
                                 <button type="submit" class="user-menu__logout">{{ icon('logout', 17) }} Вийти</button>
@@ -98,7 +110,7 @@
             <h4>Платформа</h4>
             <a href="{{ url_for('psychologists') }}">Психологи</a>
             <a href="{{ url_for('articles') }}">Статті</a>
-            <a href="{{ url_for('mood_diary') }}">Щоденник емоцій</a>
+            {% if not is_psychologist %}<a href="{{ url_for('mood_diary') }}">Щоденник емоцій</a>{% endif %}
         </div>
         <div class="footer-col footer-help">
             <h4>Потрібна допомога зараз?</h4>

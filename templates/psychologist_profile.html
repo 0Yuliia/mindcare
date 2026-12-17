@@ -5,7 +5,11 @@
 
 {% block content %}
 <div class="container">
-    <a href="{{ url_for('psychologists') }}" class="back-link">{{ icon('arrow-left', 16) }} До каталогу</a>
+    {% if is_psychologist %}
+        <a href="{{ url_for('cabinet') }}" class="back-link">{{ icon('arrow-left', 16) }} До кабінету</a>
+    {% else %}
+        <a href="{{ url_for('psychologists') }}" class="back-link">{{ icon('arrow-left', 16) }} До каталогу</a>
+    {% endif %}
 </div>
 
 <div class="container profile-layout">
@@ -63,9 +67,10 @@
                     {% endfor %}
                 </ul>
             {% else %}
-                <p class="muted">Відгуків поки немає. Будьте першим, хто поділиться враженнями.</p>
+                <p class="muted">Відгуків поки немає.{% if not is_psychologist %} Будьте першим, хто поділиться враженнями.{% endif %}</p>
             {% endif %}
 
+            {% if not is_psychologist %}
             <div class="review-form">
                 {% if not is_logged_in %}
                     <p class="muted"><a href="{{ url_for('login', next=request.path) }}">Увійдіть</a>, щоб залишити відгук.</p>
@@ -89,6 +94,7 @@
                     </form>
                 {% endif %}
             </div>
+            {% endif %}
         </section>
     </div>
 
@@ -103,7 +109,10 @@
                 <li>{{ icon('check', 16) }} Скасування в один клік</li>
                 <li>{{ icon('check', 16) }} Конфіденційно</li>
             </ul>
-            {% if is_logged_in %}
+            {% if is_psychologist %}
+                {% if own_profile_id == psychologist[0] %}<p class="muted small">Так вашу анкету бачать клієнти.</p>{% endif %}
+                <a href="{{ url_for('cabinet') }}" class="btn btn--primary btn--lg btn--block">Перейти до моїх клієнтів</a>
+            {% elif is_logged_in %}
                 <a href="{{ url_for('book_appointment', psychologist_id=psychologist[0]) }}" class="btn btn--primary btn--lg btn--block">
                     {{ icon('calendar', 18) }} Записатися
                 </a>
